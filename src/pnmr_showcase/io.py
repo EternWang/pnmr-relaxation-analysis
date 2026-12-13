@@ -27,7 +27,7 @@ class ScopeWaveform:
 def read_scope_csv(path: str | Path) -> ScopeWaveform:
     """Read a GW Instek waveform export such as DS0001A.CSV."""
     path = Path(path)
-    lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
     metadata: dict[str, Any] = {}
 
     data_start = None
@@ -42,18 +42,26 @@ def read_scope_csv(path: str | Path) -> ScopeWaveform:
         raise ValueError(f"Could not find waveform data block in {path}")
 
     data = []
-    for line in lines[data_start:]:
-        parts = line.split(",")
-        if len(parts) < 2:
+    for number, line in enumerate(lines[data_start:], start=data_start + 1):
+        if not line.strip():
             continue
+        parts = line.rstrip().removesuffix(",").split(",")
         try:
-            data.append((float(parts[0]), float(parts[1])))
-        except ValueError:
-            continue
+            time, voltage = map(float, parts)
+        except ValueError as exc:
+            raise ValueError(f"{path}:{number}: expected a time and voltage pair.") from exc
+        data.append((time, voltage))
 
     array = np.asarray(data, dtype=float)
-    if array.ndim != 2 or array.shape[1] != 2:
-        raise ValueError(f"Unexpected waveform array shape for {path}: {array.shape}")
+    if len(array) < 2 or not np.isfinite(array).all():
+        raise ValueError(f"{path}: expected at least two finite waveform samples.")
+    if "Memory Length" in metadata and int(metadata["Memory Length"]) != len(array):
+        raise ValueError(f"{path}: sample count does not match Memory Length.")
+    if np.any(np.diff(array[:, 0]) <= 0):
+        raise ValueError(f"{path}: waveform times must increase strictly.")
+    for key, unit in (("Horizontal Units", "S"), ("Vertical Units", "V")):
+        if metadata.get(key, unit).upper() != unit:
+            raise ValueError(f"{path}: expected {key} in {unit}.")
 
     return ScopeWaveform(
         time_s=array[:, 0],
@@ -76,6 +84,12 @@ def load_t1_dataset(path: str | Path) -> pd.DataFrame:
     missing = expected.difference(df.columns)
     if missing:
         raise ValueError(f"Missing required columns in {path}: {sorted(missing)}")
+    if not np.isfinite(df[sorted(expected)].to_numpy(dtype=float)).all():
+        raise ValueError(f"{path}: T1 measurements must be finite.")
+    if (df["sigma_amplitude_mV"] <= 0).any():
+        raise ValueError(f"{path}: amplitude uncertainties must be positive.")
+    if not np.allclose(df["amplitude_mV"], df["peak_mV"] - df["baseline_mV"]):
+        raise ValueError(f"{path}: amplitude must equal peak minus baseline.")
     return df
 
 

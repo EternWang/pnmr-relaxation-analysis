@@ -1,102 +1,52 @@
-# Pulsed NMR relaxation analysis
+# Pulsed NMR relaxation in mineral oil
 
-This repository analyzes a pulsed nuclear magnetic resonance experiment from the UCSB upper-division physics lab. The focus is on a reproducible Python workflow for extracting resonance, `T1`, and `T2` from oscilloscope waveforms and manually recorded timing measurements.
+How quickly do spins recover after inversion, and how quickly does a train of spin echoes decay?
+We measured both times in a UCSB upper-division physics lab. The two inversion-recovery
+estimates agree within their uncertainties. We detected 36 echoes and fitted their decay to estimate T₂.
 
-## Project Overview
+[Lab report](report/PNMR_report.pdf) · [Analysis notebook](notebooks/01_pnmr_relaxation_analysis.ipynb) · [Numerical results](data/processed/summary_results.json)
 
-This project shows a complete Python analysis loop: raw waveform parsing, baseline
-noise estimation, automated peak detection, weighted nonlinear fitting, uncertainty
-reporting, generated figures, and regression tests.
+<img src="figures/results_dashboard.png" alt="Measured inversion recovery and echo amplitudes with weighted fits. T1 is about 52 ms and T2 about 45 ms." width="900">
 
-## At a Glance
+## From signal to relaxation time
 
-- **Data workflow:** oscilloscope waveforms and manual timing records are parsed into
-  processed tables, JSON summaries, and rendered figures.
-- **Methods signal:** peak detection, weighted nonlinear fitting, baseline-noise
-  estimation, and complementary checks for `T1` and `T2`.
-- **Reproducibility signal:** package-style source code, CLI script, Makefile, and
-  regression tests make the analysis rerunnable from raw inputs.
+| Estimate | Input and calculation | Python result (ms) |
+| --- | --- | ---: |
+| T₁, primary | [Zero crossing](data/raw/t1_zero_crossing.json) at 35.5 ± 2.5 ms, divided by ln 2 | 51.216 ± 3.607 |
+| T₁, cross-check | [15 measured amplitudes](data/raw/t1_inversion_recovery.csv) fitted to a magnitude recovery curve with an offset | 52.099 ± 1.079 |
+| T₂ | [36 echo maxima](data/processed/t2_echo_peaks.csv) fitted to a single exponential after baseline subtraction | 44.545 ± 1.052 |
 
-The repository is organized so that the main reported quantities can be traced back to
-raw scope exports and timing measurements without relying on the PDF report alone.
-Beyond the physics result, it is also structured as a compact empirical replication
-package: raw measurements, modeling choices, reported numbers, and tests are connected
-through code that can be rerun.
+The displayed digits match the JSON output. Fit uncertainties come from the covariance matrix with
+absolute amplitude errors. The [original report](report/PNMR_report.pdf) gives a T₂ fit of 44.7 ± 1.0 ms
+and adopts 45 ± 3 ms to allow for experimental limitations. The automated fit above is within that range.
 
-## Key results
+### Which samples count as echoes?
 
-| Quantity | Result |
-| --- | ---: |
-| Zero-beat resonance `f0` | `15.146 MHz` |
-| Static magnetic field `B0` | `0.3557 T` |
-| `T1` from zero crossing | `51.22 +/- 3.61 ms` |
-| `T1` from weighted nonlinear fit | `52.10 +/- 1.08 ms` |
-| `T2` from Meiboom-Gill fit | `44.55 +/- 1.05 ms` |
-| Baseline RMS noise | `0.891 mV` |
-| Echo peaks detected | `36` |
+The [scope export](data/raw/DS0001A.CSV) contains 10,000 samples. Samples before −5 ms give a
+baseline of 118.100 mV with 0.891 mV noise. After 0.5 ms, the [detector](src/pnmr_showcase/t2.py)
+requires at least 8 mV above baseline, 5 mV prominence and 150 samples between peaks.
+The fit combines the baseline noise and a 1 mV peak-picking uncertainty in quadrature.
 
-## Figures
-
-**Summary dashboard**
-
-<img src="figures/results_dashboard.png" alt="PNMR T1 and T2 results dashboard" width="820">
-
-**Echo detection on the raw waveform**
-
-<img src="figures/t2_waveform_with_peaks.png" alt="Echo detection on raw waveform" width="820">
-
-## Analysis workflow
-
-- Parse the oscilloscope waveform export `DS0001A.CSV`
-- Estimate baseline mean and noise from pre-trigger samples
-- Detect echo peaks with `scipy.signal.find_peaks`
-- Fit `T1` and `T2` with weighted nonlinear least squares
-- Propagate uncertainty from the zero-crossing measurement
-- Export figures and machine-readable summaries
-
-Two complementary `T1` estimates are included:
-
-1. A primary estimate from the zero crossing of the inversion-recovery signal
-2. A cross-check from a weighted nonlinear fit to the magnitude-detector model
-
-The `T2` pipeline uses the raw Meiboom-Gill waveform directly, including noise estimation, peak detection, and exponential-envelope fitting.
+<img src="figures/t2_waveform_with_peaks.png" alt="The baseline-subtracted waveform with the 36 positive echo maxima marked in orange." width="800">
 
 ## Reproduce the analysis
 
+Use Python 3.10 or newer. From the repository root, create a virtual environment and
+activate it with `source .venv/bin/activate` on macOS or Linux, or `.\.venv\Scripts\Activate.ps1` in PowerShell.
+
 ```bash
 python -m venv .venv
-pip install -e .[dev]
+# Activate the environment before installing dependencies.
+python -m pip install -e ".[dev]"
 python scripts/run_full_analysis.py
-pytest -q
+python -m pytest -q
 ```
 
-Main outputs:
-
-- `data/processed/summary_results.json`
-- `data/processed/t2_echo_peaks.csv`
-- `figures/results_dashboard.png`
-- `figures/t1_fit.png`
-- `figures/t2_fit.png`
-- `figures/t2_waveform_with_peaks.png`
-
-## Repository structure
-
-```text
-data/       Raw measurements and processed summaries
-figures/    Analysis figures generated by the scripts
-notebooks/  Executed notebook for interactive review
-report/     Final PDF report and LaTeX source
-scripts/    End-to-end analysis entry point
-src/        Reusable analysis code
-tests/      Regression tests for the analysis pipeline
-```
-
-## Related files
-
-- Final report: `report/PNMR_report.pdf`
-- Executed notebook: `notebooks/01_pnmr_relaxation_analysis.ipynb`
+The script rebuilds [two data files](data/processed/) and [four figures](figures/).
+To keep the checked-in outputs intact, use `pnmr-run --processed-dir out/data --figures-dir out/figures`.
+The notebook can also be viewed on GitHub. For local execution, install Jupyter Notebook in the same environment.
 
 ## Attribution
 
-Report authors: Hongyu Wang and Miles Bondoc.  
-Code and reproducible analysis pipeline maintained by Hongyu Wang.
+Hongyu Wang and Miles Bondoc wrote the lab report.
+Hongyu Wang maintains the analysis code.

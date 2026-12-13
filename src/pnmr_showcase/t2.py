@@ -40,8 +40,8 @@ class T2FitResult:
 def estimate_baseline(waveform: ScopeWaveform, t_max_s: float = -0.005) -> BaselineResult:
     """Estimate the pre-trigger baseline mean and RMS."""
     mask = waveform.time_s < t_max_s
-    if not np.any(mask):
-        raise ValueError("No samples available in the requested baseline window.")
+    if np.count_nonzero(mask) < 2:
+        raise ValueError("The baseline window needs at least two samples for a sample standard deviation.")
     baseline = float(np.mean(waveform.voltage_v[mask]))
     rms = float(np.std(waveform.voltage_v[mask], ddof=1))
     return BaselineResult(mean_v=baseline, rms_v=rms, n_samples=int(np.sum(mask)))
@@ -93,6 +93,8 @@ def fit_t2_envelope(
     time_ms = np.asarray(time_ms, dtype=float)
     amplitude_mV = np.asarray(amplitude_mV, dtype=float)
     sigma_amplitude_mV = np.asarray(sigma_amplitude_mV, dtype=float)
+    if len(time_ms) < 2:
+        raise ValueError("The echo-envelope fit needs at least two peaks. Check the waveform and thresholds.")
 
     popt, pcov = curve_fit(
         t2_envelope_model,

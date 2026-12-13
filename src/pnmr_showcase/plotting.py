@@ -9,9 +9,7 @@ from .models import t1_magnitude_model, t2_envelope_model
 
 BLUE = "#2F6B9A"
 ORANGE = "#D97935"
-GREEN = "#5B8C5A"
 GRAY = "#4A5568"
-LIGHT = "#EEF2F6"
 
 
 def set_style() -> None:
@@ -57,16 +55,7 @@ def plot_t1_fit(
     ax.plot(grid, fit, color=ORANGE, lw=2.4, label="Weighted nonlinear fit")
     ax.set_xlabel("Delay $\\tau$ (ms)")
     ax.set_ylabel("Baseline-subtracted amplitude (mV)")
-    ax.set_title("Inversion-recovery fit for T1")
-    ax.text(
-        0.03,
-        0.95,
-        f"T1 = {fit_params[2]:.2f} ms",
-        transform=ax.transAxes,
-        ha="left",
-        va="top",
-        bbox={"boxstyle": "round,pad=0.35", "facecolor": LIGHT, "edgecolor": "#CBD5E1"},
-    )
+    ax.set_title(f"Inversion recovery  ·  T₁ = {fit_params[2]:.3f} ms", pad=12)
     ax.legend()
     save_figure(fig, save_path)
 
@@ -88,16 +77,7 @@ def plot_t2_fit(
     ax.plot(grid, fit, color=ORANGE, lw=2.4, label="Exponential fit")
     ax.set_xlabel("Echo time (ms)")
     ax.set_ylabel("Amplitude above baseline (mV)")
-    ax.set_title("Meiboom-Gill echo-envelope fit for T2")
-    ax.text(
-        0.03,
-        0.95,
-        f"T2 = {fit_params[1]:.2f} ms",
-        transform=ax.transAxes,
-        ha="left",
-        va="top",
-        bbox={"boxstyle": "round,pad=0.35", "facecolor": LIGHT, "edgecolor": "#CBD5E1"},
-    )
+    ax.set_title(f"Echo envelope  ·  T₂ = {fit_params[1]:.3f} ms", pad=12)
     ax.legend()
     save_figure(fig, save_path)
 
@@ -114,10 +94,10 @@ def plot_waveform_with_peaks(
     fig, ax = plt.subplots(figsize=(8.0, 4.5))
     ax.plot(time_ms, amplitude_mV, color=GRAY, lw=0.8, alpha=0.9, label="Baseline-subtracted waveform")
     ax.scatter(peak_times_ms, peak_amplitudes_mV, color=ORANGE, s=22, zorder=3, label=f"Detected peaks (n={len(peak_times_ms)})")
-    ax.set_xlim(-2, 75)
+    ax.set_xlim(min(-2, np.min(peak_times_ms)), np.max(time_ms) + 1)
     ax.set_xlabel("Time (ms)")
     ax.set_ylabel("Amplitude above baseline (mV)")
-    ax.set_title("Echo detection on raw scope waveform")
+    ax.set_title("Meiboom–Gill echo train", pad=12)
     ax.legend(loc="upper right")
     save_figure(fig, save_path)
 
@@ -138,35 +118,18 @@ def plot_results_dashboard(
     fig, axes = plt.subplots(1, 2, figsize=(11.0, 4.4))
 
     grid_t1 = np.linspace(np.min(delays_ms), np.max(delays_ms), 500)
-    axes[0].errorbar(delays_ms, t1_amplitudes_mV, yerr=t1_sigma_mV, fmt="o", color=BLUE, ecolor="#7FA7C7", capsize=2)
-    axes[0].plot(grid_t1, t1_magnitude_model(grid_t1, *t1_params), color=ORANGE, lw=2.4)
+    measured = axes[0].errorbar(delays_ms, t1_amplitudes_mV, yerr=t1_sigma_mV, fmt="o", color=BLUE, ecolor="#7FA7C7", capsize=2)
+    (fitted,) = axes[0].plot(grid_t1, t1_magnitude_model(grid_t1, *t1_params), color=ORANGE, lw=2.4)
     axes[0].set_xlabel("Delay $\\tau$ (ms)")
     axes[0].set_ylabel("Amplitude (mV)")
-    axes[0].set_title("T1 inversion recovery")
-    axes[0].text(
-        0.04,
-        0.94,
-        f"T1 = {t1_params[2]:.2f} ms",
-        transform=axes[0].transAxes,
-        ha="left",
-        va="top",
-        bbox={"boxstyle": "round,pad=0.35", "facecolor": LIGHT, "edgecolor": "#CBD5E1"},
-    )
+    axes[0].set_title(f"Inversion recovery  ·  T₁ = {t1_params[2]:.3f} ms", pad=12)
 
     grid_t2 = np.linspace(np.min(t2_time_ms), np.max(t2_time_ms), 600)
     axes[1].errorbar(t2_time_ms, t2_amplitudes_mV, yerr=t2_sigma_mV, fmt="o", ms=3.4, color=BLUE, ecolor="#7FA7C7", capsize=2)
     axes[1].plot(grid_t2, t2_envelope_model(grid_t2, *t2_params), color=ORANGE, lw=2.4)
     axes[1].set_xlabel("Echo time (ms)")
     axes[1].set_ylabel("Amplitude (mV)")
-    axes[1].set_title("T2 echo envelope")
-    axes[1].text(
-        0.04,
-        0.94,
-        f"T2 = {t2_params[1]:.2f} ms",
-        transform=axes[1].transAxes,
-        ha="left",
-        va="top",
-        bbox={"boxstyle": "round,pad=0.35", "facecolor": LIGHT, "edgecolor": "#CBD5E1"},
-    )
+    axes[1].set_title(f"Echo envelope  ·  T₂ = {t2_params[1]:.3f} ms", pad=12)
 
+    axes[1].legend([measured, fitted], ["Data ± 1σ", "Weighted fit"], loc="upper right", fontsize=9)
     save_figure(fig, save_path)
