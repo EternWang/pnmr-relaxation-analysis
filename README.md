@@ -1,52 +1,44 @@
 # Pulsed NMR relaxation in mineral oil
 
-How quickly do spins recover after inversion, and how quickly does a train of spin echoes decay?
-We measured both times in a UCSB upper-division physics lab. The two inversion-recovery
-estimates agree within their uncertainties. We detected 36 echoes and fitted their decay to estimate T₂.
+The magnetization recovered more slowly than the echoes decayed. Fitting 15 inversion
+recovery measurements gave **T₁ = 52.1 ± 1.1 ms**. The 36 spin echoes gave **T₂ = 44.5 ± 1.1 ms**.
 
-[Lab report](report/PNMR_report.pdf) · [Analysis notebook](notebooks/01_pnmr_relaxation_analysis.ipynb) · [Numerical results](data/processed/summary_results.json)
+[Lab report](report/PNMR_report.pdf) · [Notebook](notebooks/01_pnmr_relaxation_analysis.ipynb) · [Results](data/processed/summary_results.json)
 
-<img src="figures/results_dashboard.png" alt="Measured inversion recovery and echo amplitudes with weighted fits. T1 is about 52 ms and T2 about 45 ms." width="900">
+<img src="figures/t1_fit.svg" width="398" alt="Inversion recovery with the magnitude minimum near 36 ms and standardized fit residuals."> <img src="figures/t2_fit.svg" width="398" alt="Exponential fit to 36 echo maxima and the corresponding standardized residuals.">
 
-## From signal to relaxation time
+The orange curves are weighted fits. The lower panels show the measured amplitude
+minus the fit, divided by the amplitude uncertainty. At the longest delays, the
+[recovery measurements](data/raw/t1_inversion_recovery.csv) sit above the fitted curve.
 
-| Estimate | Input and calculation | Python result (ms) |
-| --- | --- | ---: |
-| T₁, primary | [Zero crossing](data/raw/t1_zero_crossing.json) at 35.5 ± 2.5 ms, divided by ln 2 | 51.216 ± 3.607 |
-| T₁, cross-check | [15 measured amplitudes](data/raw/t1_inversion_recovery.csv) fitted to a magnitude recovery curve with an offset | 52.099 ± 1.079 |
-| T₂ | [36 echo maxima](data/processed/t2_echo_peaks.csv) fitted to a single exponential after baseline subtraction | 44.545 ± 1.052 |
+A second estimate from the [zero crossing](data/raw/t1_zero_crossing.json)
+at 35.5 ± 2.5 ms gives **T₁ = 51.2 ± 3.6 ms** after division by ln 2.
 
-The displayed digits match the JSON output. Fit uncertainties come from the covariance matrix with
-absolute amplitude errors. The [original report](report/PNMR_report.pdf) gives a T₂ fit of 44.7 ± 1.0 ms
-and adopts 45 ± 3 ms to allow for experimental limitations. The automated fit above is within that range.
+## Picking the echoes
 
-### Which samples count as echoes?
+<img src="figures/t2_waveform_with_peaks.svg" width="800" alt="Baseline-subtracted scope trace with the 36 positive maxima marked in orange.">
 
-The [scope export](data/raw/DS0001A.CSV) contains 10,000 samples. Samples before −5 ms give a
-baseline of 118.100 mV with 0.891 mV noise. After 0.5 ms, the [detector](src/pnmr_showcase/t2.py)
-requires at least 8 mV above baseline, 5 mV prominence and 150 samples between peaks.
-The fit combines the baseline noise and a 1 mV peak-picking uncertainty in quadrature.
+The [oscilloscope trace](data/raw/DS0001A.CSV) contains 10,000 samples. Before −5 ms
+the baseline averaged 118.1 mV with 0.89 mV noise. Starting at 0.5 ms, the
+[detector](src/pnmr_showcase/t2.py) requires a height of 8 mV above baseline,
+5 mV prominence and 150 samples between [peaks](data/processed/t2_echo_peaks.csv).
 
-<img src="figures/t2_waveform_with_peaks.png" alt="The baseline-subtracted waveform with the 36 positive echo maxima marked in orange." width="800">
+The fit errors come from the covariance matrix. The lab report quotes a wider
+**T₂ = 45 ± 3 ms** to account for experimental limitations.
 
 ## Reproduce the analysis
 
-Use Python 3.10 or newer. From the repository root, create a virtual environment and
-activate it with `source .venv/bin/activate` on macOS or Linux, or `.\.venv\Scripts\Activate.ps1` in PowerShell.
+In a fresh Python 3.10+ environment, run these commands from the repository root.
 
 ```bash
-python -m venv .venv
-# Activate the environment before installing dependencies.
 python -m pip install -e ".[dev]"
 python scripts/run_full_analysis.py
 python -m pytest -q
 ```
 
-The script rebuilds [two data files](data/processed/) and [four figures](figures/).
-To keep the checked-in outputs intact, use `pnmr-run --processed-dir out/data --figures-dir out/figures`.
-The notebook can also be viewed on GitHub. For local execution, install Jupyter Notebook in the same environment.
+The archived peak times reproduce with NumPy 2.3.5 and SciPy 1.16.3 on Python 3.12.
+Equal-height peaks can resolve to slightly different samples across versions.
+Use `pnmr-run --processed-dir out/data --figures-dir out/figures` to keep the
+[archived tables](data/processed/) intact.
 
-## Attribution
-
-Hongyu Wang and Miles Bondoc wrote the lab report.
-Hongyu Wang maintains the analysis code.
+Hongyu Wang and Miles Bondoc wrote the UCSB lab report. Hongyu Wang maintains the code.
